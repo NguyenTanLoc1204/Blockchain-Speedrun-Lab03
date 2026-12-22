@@ -70,6 +70,7 @@ export default defineConfig({
     },
     sepolia: {
       type: "http",
+      // url: `https://ethereum-sepolia-rpc.publicnode.com`,
       url: `https://eth-sepolia.g.alchemy.com/v2/${providerApiKey}`,
       accounts: [deployerPrivateKey],
     },
