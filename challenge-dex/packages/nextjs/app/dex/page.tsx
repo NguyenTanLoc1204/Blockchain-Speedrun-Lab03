@@ -9,6 +9,7 @@ import type { NextPage } from "next";
 import { Address as AddressType, formatEther, isAddress, parseEther } from "viem";
 import { useAccount } from "wagmi";
 import { useDeployedContractInfo, useScaffoldReadContract, useScaffoldWriteContract } from "~~/hooks/scaffold-eth";
+import { notification } from "~~/utils/scaffold-eth";
 
 // REGEX for number inputs (only allow numbers and a single decimal point)
 const NUMBER_REGEX = /^\.?\d+\.?\d*$/;
@@ -182,11 +183,14 @@ const Dex: NextPage = () => {
                 <button
                   className="btn btn-primary h-[2.2rem] min-h-[2.2rem] mt-6 mx-5"
                   onClick={async () => {
+                    if (!NUMBER_REGEX.test(tokenToETHAmount)) {
+                      notification.error("Enter a valid amount.");
+                      return;
+                    }
                     try {
                       await writeDexContractAsync({
                         functionName: "tokenToEth",
-                        // @ts-expect-error - Show error on frontend while sending, if user types invalid number
-                        args: [NUMBER_REGEX.test(tokenToETHAmount) ? parseEther(tokenToETHAmount) : tokenToETHAmount],
+                        args: [parseEther(tokenToETHAmount)],
                       });
                       setEthToTokenAmount("");
                       setTokenToETHAmount("");
@@ -244,11 +248,14 @@ const Dex: NextPage = () => {
                 <button
                   className="btn btn-primary h-[2.2rem] min-h-[2.2rem] mt-6 mx-5"
                   onClick={async () => {
+                    if (!NUMBER_REGEX.test(withdrawAmount)) {
+                      notification.error("Enter a valid amount.");
+                      return;
+                    }
                     try {
                       await writeDexContractAsync({
                         functionName: "withdraw",
-                        // @ts-expect-error - Show error on frontend while sending, if user types invalid number
-                        args: [NUMBER_REGEX.test(withdrawAmount) ? parseEther(withdrawAmount) : withdrawAmount],
+                        args: [parseEther(withdrawAmount)],
                       });
                       setWithdrawAmount("");
                       setWithdrawInputKey(k => k + 1);
@@ -292,14 +299,14 @@ const Dex: NextPage = () => {
                 <button
                   className="btn btn-primary h-[2.2rem] min-h-[2.2rem] mt-auto"
                   onClick={async () => {
+                    if (!NUMBER_REGEX.test(approveAmount)) {
+                      notification.error("Enter a valid amount.");
+                      return;
+                    }
                     try {
                       await writeBalloonsContractAsync({
                         functionName: "approve",
-                        args: [
-                          approveSpender as AddressType,
-                          // @ts-expect-error - Show error on frontend while sending, if user types invalid number
-                          NUMBER_REGEX.test(approveAmount) ? parseEther(approveAmount) : approveAmount,
-                        ],
+                        args: [approveSpender as AddressType, parseEther(approveAmount)],
                       });
                       setApproveSpender("");
                       setApproveAmount("");

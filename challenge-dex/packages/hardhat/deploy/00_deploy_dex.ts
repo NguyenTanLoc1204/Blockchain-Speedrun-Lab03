@@ -14,7 +14,7 @@ import { artifacts, deployScript } from "../rocketh/deploy.js";
  * Run `yarn account` to check the deployer balance on every network.
  */
 export default deployScript(
-  async ({ deploy, execute, namedAccounts }) => {
+  async ({ deploy, execute, read, namedAccounts, network }) => {
     const { deployer } = namedAccounts;
 
     const balloons = await deploy("Balloons", {
@@ -29,16 +29,16 @@ export default deployScript(
       args: [balloons.address],
     });
 
-    // // CHECKPOINT 2: Replace with your front-end address to get 10 balloons on deploy.
-    // // Default is the Hardhat test account #1 — works out-of-the-box on local.
-    // const frontendAddress = "YOUR_FRONTEND_ADDRESS";
-    // await execute(balloons, { functionName: "transfer", args: [frontendAddress, parseEther("10")], account: deployer });
-
-    // // CHECKPOINT 3: Uncomment to init DEX on deploy:
-    // console.log("Approving DEX (" + dex.address + ") to take Balloons from main account...");
-    // await execute(balloons, { functionName: "approve", args: [dex.address, parseEther("100")], account: deployer });
-    // console.log("INIT exchange...");
-    // await execute(dex, { functionName: "init", args: [parseEther("5")], value: parseEther("5"), account: deployer });
+    if ((await read(dex, { functionName: "totalLiquidity" })) === 0n) {
+      const chainId = await network.provider.request({ method: "eth_chainId", params: [] });
+      // Keep the local demo reserves, but leave room for gas on Sepolia.
+      const seedAmount = parseEther(chainId === "0xaa36a7" ? "0.01" : "5");
+      const allowance = await read(balloons, { functionName: "allowance", args: [deployer, dex.address] });
+      if (allowance < seedAmount) {
+        await execute(balloons, { functionName: "approve", args: [dex.address, seedAmount], account: deployer });
+      }
+      await execute(dex, { functionName: "init", args: [seedAmount], value: seedAmount, account: deployer });
+    }
   },
   // Tags are useful if you have multiple deploy files and only want to run one of them.
   // e.g. yarn deploy --tags DEX
