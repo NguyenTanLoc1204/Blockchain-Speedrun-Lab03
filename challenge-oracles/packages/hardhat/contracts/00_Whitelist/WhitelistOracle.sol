@@ -60,7 +60,11 @@ contract WhitelistOracle {
      * @dev Creates a new SimpleOracle instance and adds it to the oracles array.
      * @param _owner The address that will own the newly created oracle and can update its price
      */
-    function addOracle(address _owner) public onlyOwner {}
+    function addOracle(address _owner) public onlyOwner {
+        SimpleOracle newOracle = new SimpleOracle(_owner);
+        oracles.push(newOracle);
+        emit OracleAdded(address(newOracle), _owner);
+    }
 
     /**
      * @notice Removes an oracle from the whitelist by its array index (only contract owner)
@@ -68,7 +72,14 @@ contract WhitelistOracle {
      *      Reverts with IndexOutOfBounds, if the provided index is >= oracles.length.
      * @param index The index of the oracle to remove from the oracles array
      */
-    function removeOracle(uint256 index) public onlyOwner {}
+    function removeOracle(uint256 index) public onlyOwner {
+        if (index >= oracles.length) revert IndexOutOfBounds();
+        address removedOracle = address(oracles[index]);
+        uint256 lastIndex = oracles.length - 1;
+        if (index != lastIndex) oracles[index] = oracles[lastIndex];
+        oracles.pop();
+        emit OracleRemoved(removedOracle);
+    }
 
     /**
      * @notice Returns the aggregated price from all active oracles using median calculation
@@ -76,7 +87,28 @@ contract WhitelistOracle {
      *      of remaining valid prices. Uses StatisticsUtils for sorting and median calculation.
      * @return The median price from all active oracles
      */
-    function getPrice() public view returns (uint256) {}
+    function getPrice() public view returns (uint256) {
+        if (oracles.length == 0) revert NoOraclesAvailable();
+        uint256[] memory prices = new uint256[](oracles.length);
+        uint256 validPriceCount = 0;
+        uint256 currentTime = block.timestamp;
+
+        for (uint256 i = 0; i < oracles.length; i++) {
+            (uint256 price, uint256 timestamp) = oracles[i].getPrice();
+            if ((currentTime - timestamp) < STALE_DATA_WINDOW) {
+                prices[validPriceCount] = price;
+                validPriceCount++;
+            }
+        }
+
+        uint256[] memory freshPrices = new uint256[](validPriceCount);
+        for (uint256 i = 0; i < validPriceCount; i++) {
+            freshPrices[i] = prices[i];
+        }
+
+        freshPrices.sort();
+        return freshPrices.getMedian();
+    }
 
     /**
      * @notice Returns the addresses of all oracles that have updated their price within the last STALE_DATA_WINDOW
@@ -85,5 +117,23 @@ contract WhitelistOracle {
      *      for gas optimization.
      * @return An array of addresses representing the currently active oracle contracts
      */
-    function getActiveOracleNodes() public view returns (address[] memory) {}
+    function getActiveOracleNodes() public view returns (address[] memory) {
+        address[] memory activeNodes = new address[](oracles.length);
+        uint256 activeCount = 0;
+
+        for (uint256 i = 0; i < oracles.length; i++) {
+            (, uint256 timestamp) = oracles[i].getPrice();
+            if (block.timestamp - timestamp < STALE_DATA_WINDOW) {
+                activeNodes[activeCount] = address(oracles[i]);
+                activeCount++;
+            }
+        }
+
+        address[] memory result = new address[](activeCount);
+        for (uint256 i = 0; i < activeCount; i++) {
+            result[i] = activeNodes[i];
+        }
+
+        return result;
+    }
 }
